@@ -6,6 +6,7 @@ Currently supported BSPs:
 - QEMUARM64 (OE-Core `qemuarm64`, Cortex-A57 on `virt`, single core)
 - QEMURISCV32 (OE-Core `qemuriscv32`, RV32GC on `virt`, single hart, machine mode)
 - QEMURISCV64 (OE-Core `qemuriscv64`, RV64GC on `virt`, single hart, machine mode)
+- QEMUX86 (OE-Core `qemux86`, IvyBridge on Q35, single core, 32-bit protected mode)
 - STM32F446 (ST Nucleo board)
 - Raspberry Pi Pico (via the [meta-raspberrypi-baremetal](https://github.com/ahcbb6/meta-raspberrypi-baremetal) layer)
 
@@ -65,6 +66,8 @@ $ echo "MACHINE = \"qemuarm64\"" >> ./conf/local.conf
 $ echo "MACHINE = \"qemuriscv64\"" >> ./conf/local.conf
 # If, instead, building for QEMU RISC-V 32-bit use:
 $ echo "MACHINE = \"qemuriscv32\"" >> ./conf/local.conf
+# If, instead, building for QEMU x86 32-bit use:
+$ echo "MACHINE = \"qemux86\"" >> ./conf/local.conf
 # If, instead, building for STM32 use:
 $ echo "MACHINE = \"stm32f446\"" >> ./conf/local.conf
 ```
@@ -88,6 +91,7 @@ The `qemuarm` and `qemuarm64` demos share application tasks, QEMU `virt`
 UART/GICv2 drivers, timer scheduling, configuration, and linker layout.
 Only startup, exception vectors, register access, and the upstream kernel port
 differ: `ARM_CA9` for Cortex-A15 and `ARM_AARCH64` at EL1 for Cortex-A57.
+
 The ARM demos use the architectural physical timer and PL011 console.
 `qemuriscv32` and `qemuriscv64` run the same application with the upstream
 `RISC-V` kernel port, a 16550-compatible UART, and the CLINT `mtime`/`mtimecmp`
@@ -97,21 +101,42 @@ memory layout, and fatal trap diagnostics. Yocto's RV32GC/ILP32D and
 RV64GC/LP64D tunes are retained,
 with floating-point context handling enabled in the upstream port.
 
-The demo echoes
-printable ASCII input; carriage return and line feed each produce
-`You entered: ""`, while other non-printable bytes are ignored. It prints
-`Periodic task 10 secs` every ten seconds. All four
-QEMU machines use the same `freertos-demo` target and publish ELF, binary, and
-QEMU boot configuration artifacts in CI. All `virt` boot configurations select
+
+`qemux86` uses the upstream `IA32_flat` port, Multiboot ELF startup, flat
+32-bit segments, a polled COM1 console, and the local APIC timer calibrated
+against the PIT. The distro disables floating-point/SIMD code generation for
+the application and target runtime libraries because this configuration saves
+integer task contexts only.
+
+
+The demo echoes printable ASCII as it is typed, it also prints `Task1` every two seconds
+using `vTaskDelay` and `Periodic task 10 secs` every ten seconds using
+`xTaskDelayUntil`.
+
+All five QEMU machines use the same `freertos-demo` target and publish ELF, binary, and
+QEMU boot configuration artifacts in CI. All QEMU boot configurations select
 the ELF image so QEMU uses its linked entry point.
+
 
 The application is fetched from
 [FreeRTOS-Demo-OE](https://github.com/ahcbb6/FreeRTOS-Demo-OE).
-The reusable `freertos-qemuvirt` class fetches board support from
-[FreeRTOS-Demo-OE-BSP](https://github.com/ahcbb6/FreeRTOS-Demo-OE-BSP), selects
-the architecture, and provides compiler flags and QEMU integration. It inherits
-`freertos-image`, which fetches the upstream kernel separately. Other
-applications can inherit `freertos-qemuvirt` to reuse the same BSP.
+The reusable classes separate shared build integration from machine settings:
+
+- [freertos-qemubsp](classes/freertos-qemubsp.bbclass) fetches
+  [FreeRTOS-Demo-OE-BSP](https://github.com/ahcbb6/FreeRTOS-Demo-OE-BSP),
+  passes source paths and compiler settings, and configures single-core ELF
+  booting without a root filesystem. It inherits `freertos-image`, which
+  fetches the upstream kernel separately.
+- [freertos-qemuvirt](classes/freertos-qemuvirt.bbclass) inherits the shared
+  class and supplies ARM/RISC-V `virt` machine settings and ARM port flags
+  and compatibility patches.
+- [freertos-qemux86](classes/freertos-qemux86.bbclass) inherits the shared
+  class and supplies the Q35/IvyBridge machine, COM1 console, and non-KVM
+  runtime-test settings for `qemux86`.
+
+The demo recipe selects `freertos-qemux86` for `qemux86`, otherwise
+`freertos-qemuvirt`. Other applications can inherit the appropriate
+machine-specific class to reuse the BSP.
 
 
 To run the echo and periodic-output runtime tests, add these settings to
@@ -122,13 +147,16 @@ IMAGE_FEATURES += "allow-empty-password empty-root-password allow-root-login"
 TEST_SUITES = "freertos_echo freertos_periodic"
 ```
 
+
 Sample output on any supported QEMU machine:
 ```bash
 FreeRTOS V11.3.3 on QEMU virt
 Waiting For Notification - Blocked...
+~
 You entered: "~"
 Unblocked
 Waiting For Notification - Blocked...
+Task1
 Periodic task 10 secs
 ```
 

@@ -20,7 +20,7 @@ class FreeRTOSTest(OERuntimeTestCase):
 
     @OETimeout(15)
     def test_freertos_echo_input(self):
-        if self.td["MACHINE"] not in ("qemuarm", "qemuarm64", "qemuriscv32", "qemuriscv64"):
+        if self.td["MACHINE"] not in ("qemuarm", "qemuarm64", "qemuriscv32", "qemuriscv64", "qemux86"):
             self.skipTest("Input handling is specific to the shared QEMU demo")
 
         status, output = self.target.runner.run_serial(

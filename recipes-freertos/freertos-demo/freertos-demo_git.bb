@@ -3,7 +3,7 @@ SUMMARY = "FreeRTOS QEMU echo and periodic task demo"
 # Use the FreeRTOS kernel fetched by the layer, not a copy bundled with the app.
 FREERTOS_BUNDLE = "0"
 
-inherit freertos-qemuvirt
+inherit ${@'freertos-qemux86' if d.getVar('MACHINE') == 'qemux86' else 'freertos-qemuvirt'}
 
 SRC_URI += " \
     git://github.com/ahcbb6/FreeRTOS-Demo-OE.git;name=app;destsuffix=app;branch=main;protocol=https \
