@@ -3,7 +3,7 @@
 inherit freertos-image
 
 PACKAGE_ARCH = "${MACHINE_ARCH}"
-FILESEXTRAPATHS:prepend := "${FREERTOS_LAYERDIR}/classes/files:"
+FILESEXTRAPATHS:prepend := "${LAYERDIR_meta-freertos}/classes/files:"
 
 FREERTOS_BSP_SRC ?= "${UNPACKDIR}/bsp"
 SRC_URI:append = " git://github.com/ahcbb6/FreeRTOS-Demo-OE-BSP.git;name=bsp;destsuffix=bsp;branch=main;protocol=https"
